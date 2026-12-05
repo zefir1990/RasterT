@@ -2,17 +2,13 @@
 
 #include "teapot_mesh.h"
 
+#define SCREEN_W 320
+#define SCREEN_H 224
+
 #define TILE_W 40
 #define TILE_H 28
 #define TILE_COUNT (TILE_W * TILE_H)
 #define TILE_BASE TILE_USER_INDEX
-
-#define CANVAS_X 120
-#define CANVAS_Y 84
-#define CANVAS_W 80
-#define CANVAS_H 56
-#define CANVAS_CX (CANVAS_X + CANVAS_W / 2)
-#define CANVAS_CY (CANVAS_Y + CANVAS_H / 2)
 
 #define DEPTH_BUCKETS 32
 
@@ -45,6 +41,12 @@ static s16 normalZ[TEAPOT_VERTEX_COUNT];
 
 static u8 triangleBucket[TEAPOT_TRIANGLE_COUNT];
 static u8 triangleShade[TEAPOT_TRIANGLE_COUNT];
+
+static s16 previousMinX;
+static s16 previousMinY;
+static s16 previousMaxX;
+static s16 previousMaxY;
+static bool hasPrevious = FALSE;
 
 static fix16 angle = FIX16(0);
 
@@ -85,11 +87,11 @@ static Point project(Vec3 v)
 
     Point p;
 
-    p.x = CANVAS_CX + F16_toInt(
+    p.x = SCREEN_W / 2 + F16_toInt(
         F16_div(multiply(v.x, focalLength), z)
     );
 
-    p.y = CANVAS_CY - F16_toInt(
+    p.y = SCREEN_H / 2 - F16_toInt(
         F16_div(multiply(v.y, focalLength), z)
     );
 
@@ -120,11 +122,24 @@ static void rasterizeTriangle(Point a, Point b, Point c, u8 color)
     asm_rasterize(rasterParams);
 }
 
-static void clearCanvas(void)
+static void clearRegion(s16 minX, s16 minY, s16 maxX, s16 maxY)
 {
-    for (s16 ty = 9; ty <= 18; ty++)
+    if (minX < 0) minX = 0;
+    if (minY < 0) minY = 0;
+    if (maxX >= SCREEN_W) maxX = SCREEN_W - 1;
+    if (maxY >= SCREEN_H) maxY = SCREEN_H - 1;
+
+    if (minX > maxX || minY > maxY)
+        return;
+
+    s16 tx0 = minX >> 3;
+    s16 ty0 = minY >> 3;
+    s16 tx1 = maxX >> 3;
+    s16 ty1 = maxY >> 3;
+
+    for (s16 ty = ty0; ty <= ty1; ty++)
     {
-        for (s16 tx = 14; tx <= 25; tx++)
+        for (s16 tx = tx0; tx <= tx1; tx++)
         {
             u16 tile = ty * TILE_W + tx;
             u32 *pattern = &tileData[tile * 8];
@@ -258,8 +273,6 @@ int main(bool hardReset)
 
     while (TRUE)
     {
-        clearCanvas();
-
         fix16 ax = angle;
         fix16 ay = (angle * 4) / 5;
         fix16 az = (angle * 3) / 5;
@@ -270,6 +283,11 @@ int main(bool hardReset)
         fix16 sy = F16_sin(ay);
         fix16 cz = F16_cos(az);
         fix16 sz = F16_sin(az);
+
+        s16 minX = SCREEN_W - 1;
+        s16 minY = SCREEN_H - 1;
+        s16 maxX = 0;
+        s16 maxY = 0;
 
         for (u16 i = 0; i < TEAPOT_VERTEX_COUNT; i++)
         {
@@ -287,7 +305,24 @@ int main(bool hardReset)
             normalX[i] = (s16)(v.x >> 1);
             normalY[i] = (s16)(v.y >> 1);
             normalZ[i] = (s16)(v.z >> 1);
+
+            if (projected[i].x < minX) minX = projected[i].x;
+            if (projected[i].y < minY) minY = projected[i].y;
+            if (projected[i].x > maxX) maxX = projected[i].x;
+            if (projected[i].y > maxY) maxY = projected[i].y;
         }
+
+        minX -= 2; minY -= 2; maxX += 2; maxY += 2;
+
+        if (minX < 0) minX = 0;
+        if (minY < 0) minY = 0;
+        if (maxX >= SCREEN_W) maxX = SCREEN_W - 1;
+        if (maxY >= SCREEN_H) maxY = SCREEN_H - 1;
+
+        if (hasPrevious)
+            clearRegion(previousMinX, previousMinY, previousMaxX, previousMaxY);
+
+        clearRegion(minX, minY, maxX, maxY);
 
         for (u16 i = 0; i < TEAPOT_TRIANGLE_COUNT; i++)
             shadeTriangle(i);
@@ -311,6 +346,12 @@ int main(bool hardReset)
         }
 
         uploadDirtyTiles();
+
+        previousMinX = minX;
+        previousMinY = minY;
+        previousMaxX = maxX;
+        previousMaxY = maxY;
+        hasPrevious = TRUE;
 
         angle += FIX16(1.0);
 

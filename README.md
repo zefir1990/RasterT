@@ -24,7 +24,8 @@ into VDP tiles and upload changed tiles with DMA.
 | `SGDK-Cube-ASM-0-DOT-25-RES/` | Sega Genesis | Quarter horizontal resolution variant of the cube asm demo. |
 | `SGDK-Cube-ASM-0-DOT-125-RES/` | Sega Genesis | One-eighth horizontal resolution cube (one color per 8-pixel tile row). |
 | `SGDK-Cube-ASM-80x56-CANVAS/` | Sega Genesis | Full 1px cube rendered 4x smaller (whole scene ÷4) into a centered 80x56 canvas. |
-| `SGDK-Teapot-ASM-80x56-CANVAS/` | Sega Genesis | Simplified low-poly teapot (body/lid/spout/handle), full 1px, depth-sorted and shaded, into the centered 80x56 canvas. |
+| `SGDK-Teapot-ASM-80x56-CANVAS/` | Sega Genesis | Canonical Newell/Utah teapot (tessellated patch mesh), depth-sorted and shaded, into the centered 80x56 canvas. |
+| `SGDK-Teapot-ASM-FULLSCREEN/` | Sega Genesis | Same canonical teapot mesh rendered fullscreen at 1x (320x224), depth-sorted and shaded. |
 
 `SGDK-Triangle-ASM/tools/blastem_compare.py` verifies the assembly version
 against the C reference in the BlastEm emulator.
