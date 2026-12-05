@@ -98,6 +98,16 @@ static Point project(Vec3 v)
 
 static void rasterizeTriangle(Point a, Point b, Point c, u8 color)
 {
+    s16 gx = (a.x + b.x + c.x) / 3;
+    s16 gy = (a.y + b.y + c.y) / 3;
+
+    if (a.x > gx) a.x++; else if (a.x < gx) a.x--;
+    if (a.y > gy) a.y++; else if (a.y < gy) a.y--;
+    if (b.x > gx) b.x++; else if (b.x < gx) b.x--;
+    if (b.y > gy) b.y++; else if (b.y < gy) b.y--;
+    if (c.x > gx) c.x++; else if (c.x < gx) c.x--;
+    if (c.y > gy) c.y++; else if (c.y < gy) c.y--;
+
     rasterParams[0] = a.x;
     rasterParams[1] = a.y;
     rasterParams[2] = b.x;
