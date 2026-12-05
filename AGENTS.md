@@ -1,0 +1,79 @@
+# AGENTS.md
+
+Repository of triangle-rasterizer demos: two native SDL3 builds and two Sega
+Genesis (SGDK) builds (C reference and an optimized 68000 assembly variant).
+
+## Layout
+
+- `SDL3-Triangle/`, `SDL3-Pseudo-Sega-Machine/` — native SDL3 demos (`Makefile` + `main.c`), output binary `triangle`.
+- `SGDK-Triangle/` — C reference SGDK project.
+- `SGDK-Triangle-ASM/` — SGDK project whose hot rasterizer is hand-written 68000 asm (`src/raster.s`), with a C front-end (`src/main.c`) for SGDK calls and math.
+- `SGDK-Triangle-ASM/tools/blastem_compare.py` — BlastEm-based frame-by-frame verifier.
+
+## Toolchain
+
+The Genesis toolchain is the locally built marsdev toolchain:
+
+- GDK: `/Users/zefir1990/marsdev/mars/m68k-elf` (GCC 15.2.0)
+- SGDK project Makefiles set `GDK` to that path.
+
+SGDK resource/sizing tools need Java. Homebrew's JDK is not linked, so prefix
+builds with its `bin` directory:
+
+```sh
+PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8
+```
+
+## Build
+
+Genesis projects (run inside `SGDK-Triangle/` or `SGDK-Triangle-ASM/`):
+
+```sh
+PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8
+```
+
+Output ROM: `out/rom.bin`. Optionally `make clean`.
+
+`src/rom_header.c` is copied from the GDK by the SGDK makefile; it is currently
+tracked in git, so rebuilds may mark it modified (that is expected).
+
+Native SDL3 demos: run `make` in their directory; the binary is `triangle`.
+
+## Verify (BlastEm)
+
+`blastem` is installed at `/opt/homebrew/bin/blastem`. Build both Genesis ROMs,
+then compare the ASM build against the C reference:
+
+```sh
+python3 SGDK-Triangle-ASM/tools/blastem_compare.py --frames 20 --render
+```
+
+The harness drives BlastEm's GDB stub (`blastem ROM -D`), breaks at each
+`SYS_doVBlankProcessEx` call, dumps `tileData` (35,840 bytes) and compares it
+byte-for-byte frame-by-frame. It resolves `SYS_doVBlankProcessEx*` and `tileData`
+from each project's `out/release/symbol.txt`, so breakpoint addresses stay
+correct after rebuilds. Exit code is non-zero on any difference.
+
+Any change to `src/raster.s` must keep output byte-identical to `SGDK-Triangle`
+(or any intentional difference must be explained). Do not weaken the comparison.
+
+## Assembly conventions for `src/raster.s`
+
+- Assembled through GCC with `-Wa,--register-prefix-optional,--bitwise-or`.
+  Use `%` register prefixes; avoid `|` line comments.
+- C symbols in this m68k-elf toolchain have no leading underscore.
+- `asm_rasterize(const s32 *params)` receives one pointer at `4(%sp)`. Preserve
+  callee-saved `d2-d7/a2-a6`; `d0-d1/a0-a1` are scratch.
+- 68000 immediate shifts are limited to 1..8; use `swap` for a 16-bit shift.
+- `muls.w`/`mulu.w` are 16x16; ensure operands fit signed 16-bit (true for this
+  demo's on-screen coordinates).
+- The scanline edge values are stepped incrementally; avoid reintroducing
+  per-pixel or per-scanline multiplies.
+
+## Notes / gotchas
+
+- BlastEm's GDB stub caps each memory read at 255 bytes; the harness chunks
+  reads accordingly.
+- `.gitignore` ignores `out/`, `*.elf`, `*.lst`, `symbol.txt`, and Python caches.
+  Do not commit build output.
+- Only commit when explicitly asked, and never push without being asked.

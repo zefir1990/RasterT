@@ -1,0 +1,91 @@
+# RasterT
+
+A rotating 3D triangle rendered with a **software rasterizer**, implemented for
+several targets so the same idea can be compared across platforms — from desktop
+SDL3 down to the Sega Genesis (Motorola 68000 + VDP).
+
+Each version rotates three vertices, projects them to 2D, scan-converts the
+triangle into a framebuffer, and presents the result. The Genesis versions render
+into VDP tiles and upload changed tiles with DMA.
+
+## Projects
+
+| Directory | Target | Description |
+| --- | --- | --- |
+| `SDL3-Triangle/` | Native | SDL3, 640×480, floating-point reference. |
+| `SDL3-Pseudo-Sega-Machine/` | Native | SDL3 at Genesis resolution 320×224 (scaled 3×), Genesis-style software framebuffer. |
+| `SGDK-Triangle/` | Sega Genesis | C reference using SGDK; per-pixel rasterizer writing VDP tile data. |
+| `SGDK-Triangle-ASM/` | Sega Genesis | Same front-end, hot rasterizer hand-written in 68000 assembly (span-based, incremental edge stepping). |
+
+`SGDK-Triangle-ASM/tools/blastem_compare.py` verifies the assembly version
+against the C reference in the BlastEm emulator.
+
+## Requirements
+
+- **SDL3 demos:** a C compiler and SDL3 (`pkg-config sdl3`).
+- **Genesis demos:** the marsdev m68k toolchain (`GDK=/Users/zefir1990/marsdev/mars/m68k-elf`),
+  a Java runtime for SGDK's resource/size tools, and optionally BlastEm for testing.
+- Tested on macOS (Apple silicon).
+
+## Build and run
+
+### SDL3 demos
+
+```sh
+cd SDL3-Triangle          # or SDL3-Pseudo-Sega-Machine
+make
+make run                  # or ./triangle
+```
+
+Close the window to quit.
+
+### Sega Genesis demos
+
+Build inside `SGDK-Triangle/` or `SGDK-Triangle-ASM/`. The Makefiles point `GDK`
+at the local marsdev toolchain. Java is needed for the resource tools; Homebrew's
+JDK is not linked, so prefix the build with its `bin`:
+
+```sh
+cd SGDK-Triangle-ASM
+PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8
+```
+
+The ROM is written to `out/rom.bin` (checksum applied). Run it in any Genesis
+emulator, e.g.:
+
+```sh
+blastem out/rom.bin
+```
+
+Other targets: `make clean`.
+
+## Verify the assembly rasterizer
+
+Build both `SGDK-Triangle` and `SGDK-Triangle-ASM`, then:
+
+```sh
+python3 SGDK-Triangle-ASM/tools/blastem_compare.py --frames 20 --render
+```
+
+The harness drives BlastEm's GDB stub, breaks once per vblank, dumps the CPU-side
+`tileData` framebuffer and compares the assembly build against the C reference
+frame-by-frame. It resolves breakpoint and `tileData` addresses from each
+project's `out/release/symbol.txt`, so it keeps working after rebuilds. It exits
+non-zero on any difference and can print an ASCII preview of the final frame.
+
+## How it works
+
+1. Three vertices are rotated around X/Y/Z and projected with a simple
+   perspective divide (`x/z`, `y/z`).
+2. The projected triangle is filled with a scanline rasterizer using edge
+   functions; the screen is covered with an 8×8 Genesis tile grid.
+3. Only changed tiles are marked dirty and uploaded to the VDP via DMA.
+4. The previous frame's triangle is cleared before drawing the next one.
+
+The assembly version removes the per-pixel multiplies of the C `edge()` routine:
+edge values are stepped incrementally per scanline and per pixel, and interior
+tile rows are written a whole longword at a time with nibble masking.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
