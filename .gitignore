@@ -16,3 +16,7 @@ Thumbs.db
 .idea/
 *.swp
 *~
+
+# Python (BlastEm harness)
+__pycache__/
+*.pyc
