@@ -1,7 +1,8 @@
 # AGENTS.md
 
-Repository of triangle-rasterizer demos: two native SDL3 builds and two Sega
-Genesis (SGDK) builds (C reference and an optimized 68000 assembly variant).
+Repository of software-rasterizer demos: two native SDL3 builds plus a family of
+Sega Genesis (SGDK) C and hand-written 68000-assembly variants for a triangle,
+a cube, and the Newell/Utah teapot (resolution, canvas, joypad, frameskip).
 
 ## Layout
 
@@ -42,7 +43,7 @@ PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8
 
 ## Build
 
-Genesis projects (run inside `SGDK-Triangle/` or `SGDK-Triangle-ASM/`):
+Genesis projects (run inside any `SGDK-*` project directory):
 
 ```sh
 PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8

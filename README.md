@@ -1,13 +1,15 @@
 # RasterT
 
-Rotating 3D primitives (a triangle, and a cube) rendered with a **software
-rasterizer**, implemented for several targets so the same idea can be compared
-across platforms — from desktop SDL3 down to the Sega Genesis (Motorola 68000 +
-VDP).
+Rotating 3D primitives — a triangle, a six-faced cube, and the Newell/Utah
+teapot — rendered with a **software rasterizer**, from desktop SDL3 down to the
+Sega Genesis (Motorola 68000 + VDP).
 
-Each version rotates three vertices, projects them to 2D, scan-converts the
-triangle into a framebuffer, and presents the result. The Genesis versions render
-into VDP tiles and upload changed tiles with DMA.
+The Genesis tree is a family of variants: C reference and hand-written 68000
+assembly; horizontal-resolution reductions (0.5 / 0.25 / 0.125); centered
+canvases (80x56, 160x112); a blocky fullscreen mode; joypad-controlled rotation;
+and frameskip (2 / 4). Each rotates the model, projects it to 2D, scan-converts
+the triangles into a framebuffer, and presents the result. The Genesis versions
+render into VDP tiles and upload changed tiles with DMA.
 
 ## Projects
 
@@ -58,8 +60,9 @@ Close the window to quit.
 
 ### Sega Genesis demos
 
-Build inside `SGDK-Triangle/` or `SGDK-Triangle-ASM/`. The Makefiles point `GDK`
-at the local marsdev toolchain. Java is needed for the resource tools; Homebrew's
+Build inside any SGDK project directory (e.g. `SGDK-Triangle-ASM/` or one of the
+`SGDK-Cube-*`/`SGDK-Teapot-*` variants). The Makefiles point `GDK` at the local
+marsdev toolchain. Java is needed for the resource tools; Homebrew's
 JDK is not linked, so prefix the build with its `bin`:
 
 ```sh
