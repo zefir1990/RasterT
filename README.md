@@ -20,6 +20,7 @@ into VDP tiles and upload changed tiles with DMA.
 | `SGDK-Cube-ASM/` | Sega Genesis | Rotating 6-face cube, each face a distinct color, back-face culled; reuses the assembly rasterizer. |
 | `SGDK-Triangle-ASM-0-DOT-5-RES/` | Sega Genesis | Half horizontal resolution variant of the triangle asm demo (one color per 2-pixel pair, whole-byte fills). |
 | `SGDK-Cube-ASM-0-DOT-5-RES/` | Sega Genesis | Half horizontal resolution variant of the cube asm demo. |
+| `SGDK-Triangle-ASM-0-DOT-25-RES/` | Sega Genesis | Quarter horizontal resolution triangle (one color per 4-pixel group, word fills). |
 
 `SGDK-Triangle-ASM/tools/blastem_compare.py` verifies the assembly version
 against the C reference in the BlastEm emulator.
