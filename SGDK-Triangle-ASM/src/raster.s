@@ -5,7 +5,7 @@
 asm_rasterize:
         movea.l 4(%sp),%a0
         movem.l %d2-%d7/%a2-%a6,-(%sp)
-        suba.l  #96,%sp
+        suba.l  #100,%sp
 
         movem.l (%a0),%d0-%d7
         move.l  %d0,0(%sp)
@@ -138,6 +138,7 @@ L_r_sign_pos:
         move.l  %d5,%d7
         swap    %d7
         or.l    %d7,%d5
+        move.l  %d5,96(%sp)
 
         lea     L_mask_table(%pc),%a3
         move.l  44(%sp),%d6
@@ -197,6 +198,9 @@ L_r_yloop:
         sub.l   %d0,%d2
         sub.l   %d1,%d2
         move.l  40(%sp),%d3
+        move.l  28(%sp),%d4
+        move.l  32(%sp),%d5
+        move.l  36(%sp),%d7
 
 L_r_scan:
         tst.l   %d0
@@ -208,18 +212,18 @@ L_r_scan:
         move.l  %d3,72(%sp)
         bra     L_r_advance
 L_r_not_in:
-        add.l   28(%sp),%d0
-        add.l   32(%sp),%d1
-        add.l   36(%sp),%d2
+        add.l   %d4,%d0
+        add.l   %d5,%d1
+        add.l   %d7,%d2
         addq.l  #1,%d3
         cmp.l   %d6,%d3
         bgt     L_r_next_y
         bra     L_r_scan
 
 L_r_advance:
-        add.l   28(%sp),%d0
-        add.l   32(%sp),%d1
-        add.l   36(%sp),%d2
+        add.l   %d4,%d0
+        add.l   %d5,%d1
+        add.l   %d7,%d2
         addq.l  #1,%d3
         cmp.l   %d6,%d3
         bgt     L_r_end_max
@@ -240,6 +244,7 @@ L_r_end_found:
         move.l  %d0,76(%sp)
 
 L_r_fill:
+        move.l  96(%sp),%d5
         move.l  72(%sp),%d4
         move.l  76(%sp),%d3
         move.l  64(%sp),%d7
@@ -321,7 +326,7 @@ L_r_next_y:
         ble     L_r_yloop
 
 L_r_done:
-        adda.l  #96,%sp
+        adda.l  #100,%sp
         movem.l (%sp)+,%d2-%d7/%a2-%a6
         rts
 

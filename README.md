@@ -1,8 +1,9 @@
 # RasterT
 
-A rotating 3D triangle rendered with a **software rasterizer**, implemented for
-several targets so the same idea can be compared across platforms — from desktop
-SDL3 down to the Sega Genesis (Motorola 68000 + VDP).
+Rotating 3D primitives (a triangle, and a cube) rendered with a **software
+rasterizer**, implemented for several targets so the same idea can be compared
+across platforms — from desktop SDL3 down to the Sega Genesis (Motorola 68000 +
+VDP).
 
 Each version rotates three vertices, projects them to 2D, scan-converts the
 triangle into a framebuffer, and presents the result. The Genesis versions render
@@ -16,6 +17,7 @@ into VDP tiles and upload changed tiles with DMA.
 | `SDL3-Pseudo-Sega-Machine/` | Native | SDL3 at Genesis resolution 320×224 (scaled 3×), Genesis-style software framebuffer. |
 | `SGDK-Triangle/` | Sega Genesis | C reference using SGDK; per-pixel rasterizer writing VDP tile data. |
 | `SGDK-Triangle-ASM/` | Sega Genesis | Same front-end, hot rasterizer hand-written in 68000 assembly (span-based, incremental edge stepping). |
+| `SGDK-Cube-ASM/` | Sega Genesis | Rotating 6-face cube, each face a distinct color, back-face culled; reuses the assembly rasterizer. |
 
 `SGDK-Triangle-ASM/tools/blastem_compare.py` verifies the assembly version
 against the C reference in the BlastEm emulator.

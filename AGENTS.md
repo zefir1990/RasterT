@@ -8,6 +8,7 @@ Genesis (SGDK) builds (C reference and an optimized 68000 assembly variant).
 - `SDL3-Triangle/`, `SDL3-Pseudo-Sega-Machine/` — native SDL3 demos (`Makefile` + `main.c`), output binary `triangle`.
 - `SGDK-Triangle/` — C reference SGDK project.
 - `SGDK-Triangle-ASM/` — SGDK project whose hot rasterizer is hand-written 68000 asm (`src/raster.s`), with a C front-end (`src/main.c`) for SGDK calls and math.
+- `SGDK-Cube-ASM/` — rotating 6-face cube (distinct face colors, back-face culled) reusing the same `src/raster.s`; C front-end only for geometry/projection.
 - `SGDK-Triangle-ASM/tools/blastem_compare.py` — BlastEm-based frame-by-frame verifier.
 
 ## Toolchain
