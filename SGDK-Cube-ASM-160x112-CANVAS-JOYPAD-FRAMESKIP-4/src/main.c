@@ -98,12 +98,23 @@ static fix16 angleX = FIX16(0);
 static fix16 angleY = FIX16(0);
 static fix16 angleZ = FIX16(0);
 
-static Point previousPoints[CUBE_VERTICES];
-static bool hasPrevious = FALSE;
+static Bounds lastBounds;
+static bool hasLastBounds = FALSE;
+static bool hasRendered = FALSE;
 
 static fix16 lastRenderAngleX = FIX16(0);
 static fix16 lastRenderAngleY = FIX16(0);
 static fix16 lastRenderAngleZ = FIX16(0);
+
+static fix16 cachedAngleX = FIX16(0);
+static fix16 cachedCosX = FIX16(1.0);
+static fix16 cachedSinX = FIX16(0);
+static fix16 cachedAngleY = FIX16(0);
+static fix16 cachedCosY = FIX16(1.0);
+static fix16 cachedSinY = FIX16(0);
+static fix16 cachedAngleZ = FIX16(0);
+static fix16 cachedCosZ = FIX16(1.0);
+static fix16 cachedSinZ = FIX16(0);
 
 static void markDirtyRect(s16 minX, s16 minY, s16 maxX, s16 maxY)
 {
@@ -153,23 +164,32 @@ static fix16 multiply(fix16 a, fix16 b)
 
 static Vec3 rotateXYZ(Vec3 v, fix16 cx, fix16 sx, fix16 cy, fix16 sy, fix16 cz, fix16 sz)
 {
-    fix16 y = multiply(v.y, cx) - multiply(v.z, sx);
-    fix16 z = multiply(v.y, sx) + multiply(v.z, cx);
+    if (!(cx == FIX16(1.0) && sx == FIX16(0)))
+    {
+        fix16 y = multiply(v.y, cx) - multiply(v.z, sx);
+        fix16 z = multiply(v.y, sx) + multiply(v.z, cx);
 
-    v.y = y;
-    v.z = z;
+        v.y = y;
+        v.z = z;
+    }
 
-    fix16 x = multiply(v.x, cy) + multiply(v.z, sy);
-    z = -multiply(v.x, sy) + multiply(v.z, cy);
+    if (!(cy == FIX16(1.0) && sy == FIX16(0)))
+    {
+        fix16 x = multiply(v.x, cy) + multiply(v.z, sy);
+        fix16 z = -multiply(v.x, sy) + multiply(v.z, cy);
 
-    v.x = x;
-    v.z = z;
+        v.x = x;
+        v.z = z;
+    }
 
-    x = multiply(v.x, cz) - multiply(v.y, sz);
-    y = multiply(v.x, sz) + multiply(v.y, cz);
+    if (!(cz == FIX16(1.0) && sz == FIX16(0)))
+    {
+        fix16 x = multiply(v.x, cz) - multiply(v.y, sz);
+        fix16 y = multiply(v.x, sz) + multiply(v.y, cz);
 
-    v.x = x;
-    v.y = y;
+        v.x = x;
+        v.y = y;
+    }
 
     return v;
 }
@@ -395,7 +415,7 @@ int main(bool hardReset)
         if (angleZ < 0) angleZ += FIX16(360.0);
         if (angleZ >= FIX16(360.0)) angleZ -= FIX16(360.0);
 
-        if (hasPrevious &&
+        if (hasRendered &&
             angleX == lastRenderAngleX &&
             angleY == lastRenderAngleY &&
             angleZ == lastRenderAngleZ)
@@ -404,25 +424,38 @@ int main(bool hardReset)
             continue;
         }
 
-        Bounds previousBounds;
-        bool hasPreviousBounds = FALSE;
-
-        if (hasPrevious)
-        {
-            previousBounds = boundsOfPoints(previousPoints);
-            hasPreviousBounds = previousBounds.valid;
-        }
+        Bounds previousBounds = lastBounds;
+        bool hasPreviousBounds = hasLastBounds;
 
         fix16 ax = angleX;
         fix16 ay = angleY;
         fix16 az = angleZ;
 
-        fix16 cx = F16_cos(ax);
-        fix16 sx = F16_sin(ax);
-        fix16 cy = F16_cos(ay);
-        fix16 sy = F16_sin(ay);
-        fix16 cz = F16_cos(az);
-        fix16 sz = F16_sin(az);
+        if (ax != cachedAngleX)
+        {
+            cachedAngleX = ax;
+            cachedCosX = F16_cos(ax);
+            cachedSinX = F16_sin(ax);
+        }
+        if (ay != cachedAngleY)
+        {
+            cachedAngleY = ay;
+            cachedCosY = F16_cos(ay);
+            cachedSinY = F16_sin(ay);
+        }
+        if (az != cachedAngleZ)
+        {
+            cachedAngleZ = az;
+            cachedCosZ = F16_cos(az);
+            cachedSinZ = F16_sin(az);
+        }
+
+        fix16 cx = cachedCosX;
+        fix16 sx = cachedSinX;
+        fix16 cy = cachedCosY;
+        fix16 sy = cachedSinY;
+        fix16 cz = cachedCosZ;
+        fix16 sz = cachedSinZ;
 
         Point points[CUBE_VERTICES];
 
@@ -500,10 +533,9 @@ int main(bool hardReset)
             );
         }
 
-        for (u16 i = 0; i < CUBE_VERTICES; i++)
-            previousPoints[i] = points[i];
-
-        hasPrevious = TRUE;
+        lastBounds = bounds;
+        hasLastBounds = bounds.valid;
+        hasRendered = TRUE;
         lastRenderAngleX = ax;
         lastRenderAngleY = ay;
         lastRenderAngleZ = az;

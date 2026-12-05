@@ -5,7 +5,8 @@
 asm_rasterize:
         movea.l 4(%sp),%a0
         movem.l %d2-%d7/%a2-%a6,-(%sp)
-        suba.l  #100,%sp
+        suba.l  #128,%sp
+        move.l  %sp,%a4
 
         movem.l (%a0),%d0-%d7
         move.l  %d0,0(%sp)
@@ -191,57 +192,56 @@ L_r_dyd_done:
         move.l  %d0,88(%sp)
         move.l  %d1,92(%sp)
 
+        move.l  44(%sp),%d0
+        sub.l   40(%sp),%d0
+        move.l  %d0,120(%sp)
+
 L_r_yloop:
         move.l  80(%sp),%d0
-        move.l  84(%sp),%d1
+        move.l  %d0,108(%sp)
+        move.l  84(%sp),%d0
+        move.l  %d0,112(%sp)
         move.l  56(%sp),%d2
         sub.l   %d0,%d2
-        sub.l   %d1,%d2
-        move.l  40(%sp),%d3
-        move.l  28(%sp),%d4
-        move.l  32(%sp),%d5
-        move.l  36(%sp),%d7
+        sub.l   108(%sp),%d2
+        move.l  %d2,116(%sp)
 
-L_r_scan:
-        tst.l   %d0
-        blt     L_r_not_in
-        tst.l   %d1
-        blt     L_r_not_in
-        tst.l   %d2
-        blt     L_r_not_in
-        move.l  %d3,72(%sp)
-        bra     L_r_advance
-L_r_not_in:
-        add.l   %d4,%d0
-        add.l   %d5,%d1
-        add.l   %d7,%d2
-        addq.l  #1,%d3
-        cmp.l   %d6,%d3
+        clr.l   100(%sp)
+        move.l  120(%sp),%d0
+        move.l  %d0,104(%sp)
+        clr.l   124(%sp)
+
+        move.l  108(%sp),%d0
+        move.l  28(%sp),%d1
+        bsr     L_r_bounds_edge
+        tst.l   124(%sp)
+        bne     L_r_next_y
+
+        move.l  112(%sp),%d0
+        move.l  32(%sp),%d1
+        bsr     L_r_bounds_edge
+        tst.l   124(%sp)
+        bne     L_r_next_y
+
+        move.l  116(%sp),%d0
+        move.l  36(%sp),%d1
+        bsr     L_r_bounds_edge
+        tst.l   124(%sp)
+        bne     L_r_next_y
+
+        move.l  100(%sp),%d0
+        cmp.l   104(%sp),%d0
         bgt     L_r_next_y
-        bra     L_r_scan
 
-L_r_advance:
-        add.l   %d4,%d0
-        add.l   %d5,%d1
-        add.l   %d7,%d2
-        addq.l  #1,%d3
-        cmp.l   %d6,%d3
-        bgt     L_r_end_max
-        tst.l   %d0
-        blt     L_r_end_found
-        tst.l   %d1
-        blt     L_r_end_found
-        tst.l   %d2
-        blt     L_r_end_found
-        bra     L_r_advance
+        move.l  %d0,%d1
+        add.l   40(%sp),%d1
+        move.l  %d1,72(%sp)
 
-L_r_end_max:
-        move.l  %d6,76(%sp)
+        move.l  104(%sp),%d1
+        add.l   40(%sp),%d1
+        move.l  %d1,76(%sp)
+
         bra     L_r_fill
-L_r_end_found:
-        move.l  %d3,%d0
-        subq.l  #1,%d0
-        move.l  %d0,76(%sp)
 
 L_r_fill:
         move.l  96(%sp),%d5
@@ -326,8 +326,59 @@ L_r_next_y:
         ble     L_r_yloop
 
 L_r_done:
-        adda.l  #100,%sp
+        adda.l  #128,%sp
         movem.l (%sp)+,%d2-%d7/%a2-%a6
+        rts
+
+L_r_bounds_edge:
+        tst.l   %d1
+        beq     L_r_be_szero
+        bmi     L_r_be_sneg
+
+        tst.l   %d0
+        bge     L_r_be_done
+        move.l  %d0,%d2
+        neg.l   %d2
+        move.l  %d2,%d3
+        move.w  %d1,%d4
+        divs.w  %d4,%d3
+        bvs     L_r_be_empty
+        move.w  %d3,%d5
+        swap    %d3
+        tst.w   %d3
+        beq     L_r_be_ceil_done
+        addq.w  #1,%d5
+L_r_be_ceil_done:
+        ext.l   %d5
+        cmp.l   100(%a4),%d5
+        ble     L_r_be_done
+        move.l  %d5,100(%a4)
+        bra     L_r_be_done
+
+L_r_be_sneg:
+        tst.l   %d0
+        blt     L_r_be_empty
+        move.w  %d1,%d4
+        neg.w   %d4
+        move.l  %d0,%d3
+        divs.w  %d4,%d3
+        bvs     L_r_be_done
+        move.w  %d3,%d5
+        ext.l   %d5
+        cmp.l   104(%a4),%d5
+        bge     L_r_be_done
+        move.l  %d5,104(%a4)
+        bra     L_r_be_done
+
+L_r_be_szero:
+        tst.l   %d0
+        blt     L_r_be_empty
+
+L_r_be_done:
+        rts
+
+L_r_be_empty:
+        move.l  #1,124(%a4)
         rts
 
         .balign 4
