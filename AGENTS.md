@@ -13,6 +13,7 @@ Genesis (SGDK) builds (C reference and an optimized 68000 assembly variant).
 - `SGDK-Cube-ASM-0-DOT-5-RES/` — half horizontal-resolution cube; same rasterizer variant.
 - `SGDK-Triangle-ASM-0-DOT-25-RES/` — quarter horizontal-resolution triangle; samples every 4th column and fills words (4 pixels per color).
 - `SGDK-Cube-ASM-0-DOT-25-RES/` — quarter horizontal-resolution cube; same rasterizer variant.
+- `SGDK-Cube-ASM-0-DOT-125-RES/` — one-eighth horizontal-resolution cube; samples one tile-aligned column per 8 pixels and fills one longword per tile row.
 - `SGDK-Triangle-ASM/tools/blastem_compare.py` — BlastEm-based frame-by-frame verifier.
 
 ## Toolchain
