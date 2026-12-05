@@ -26,6 +26,7 @@ into VDP tiles and upload changed tiles with DMA.
 | `SGDK-Cube-ASM-80x56-CANVAS/` | Sega Genesis | Full 1px cube rendered 4x smaller (whole scene ÷4) into a centered 80x56 canvas. |
 | `SGDK-Teapot-ASM-80x56-CANVAS/` | Sega Genesis | Canonical Newell/Utah teapot (tessellated patch mesh), depth-sorted and shaded, into the centered 80x56 canvas. |
 | `SGDK-Teapot-ASM-FULLSCREEN/` | Sega Genesis | Same canonical teapot mesh rendered fullscreen at 1x (320x224), depth-sorted and shaded. |
+| `SGDK-Teapot-ASM-80x56-CANVAS-ASM-ONLY/` | Sega Genesis | The 80x56 teapot renderer implemented entirely in 68000 assembly (rotation, projection, depth shading, painter sort, tile clear/DMA) - no C. |
 
 `SGDK-Triangle-ASM/tools/blastem_compare.py` verifies the assembly version
 against the C reference in the BlastEm emulator.
