@@ -18,6 +18,7 @@ Genesis (SGDK) builds (C reference and an optimized 68000 assembly variant).
 - `SGDK-Teapot-ASM-80x56-CANVAS/` — canonical Newell/Utah teapot mesh (`src/teapot_mesh.h`, tessellated from the three.js TeapotGeometry patch data, with proper pole caps and welded seams) into the 80x56 center canvas; painter depth buckets + normal shading.
 - `SGDK-Teapot-ASM-FULLSCREEN/` — same canonical teapot mesh rendered fullscreen at 1x (320x224). `fix16` is 16-bit (10 int / 6 frac bits), so mesh coordinates use `×64` scaling; keep per-product values under ~511 to avoid fix16 overflow.
 - `SGDK-Teapot-ASM-80x56-CANVAS-ASM-ONLY/` — the whole 80x56 teapot front-end in 68000 asm: `src/main.s` (trig LUT, fixed-point mul/div, rotation/projection, depth shading, painter buckets, tile clear, dirty DMA), `src/raster.s`, `src/data.s` (mesh, sin LUT, palette, tilemap). No application C files. Watch: 68000 indexed addressing is unscaled (multiply index for word tables); convert fix16 to int (`>>6`) before adding screen center.
+- `SGDK-Teapot-ASM-80x56-CANVAS-ASM-ONLY-NO-SHADING/` — same asm-only renderer with shading removed (flat single-color faces); `compute_buckets` still computes the depth bucket for painter ordering but writes a constant shade.
 - `SGDK-Triangle-ASM/tools/blastem_compare.py` — BlastEm-based frame-by-frame verifier.
 
 ## Toolchain
