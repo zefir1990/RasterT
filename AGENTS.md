@@ -14,6 +14,8 @@ Genesis (SGDK) builds (C reference and an optimized 68000 assembly variant).
 - `SGDK-Triangle-ASM-0-DOT-25-RES/` — quarter horizontal-resolution triangle; samples every 4th column and fills words (4 pixels per color).
 - `SGDK-Cube-ASM-0-DOT-25-RES/` — quarter horizontal-resolution cube; same rasterizer variant.
 - `SGDK-Cube-ASM-0-DOT-125-RES/` — one-eighth horizontal-resolution cube; samples one tile-aligned column per 8 pixels and fills one longword per tile row.
+- `SGDK-Cube-ASM-80x56-CANVAS/` — full 1px cube with the whole scene scaled 1/4 about the screen center into an 80x56 centered canvas (`project()` uses focal length/4).
+- `SGDK-Teapot-ASM-80x56-CANVAS/` — simplified low-poly teapot mesh (`src/teapot_mesh.h`, generated procedurally) rotated and rendered full 1px into the 80x56 center canvas with painter's-algorithm depth buckets and normal shading. `fix16` is 16-bit (10 int / 6 frac bits), so mesh coordinates use `×64` scaling.
 - `SGDK-Triangle-ASM/tools/blastem_compare.py` — BlastEm-based frame-by-frame verifier.
 
 ## Toolchain
