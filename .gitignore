@@ -1,2 +1,18 @@
 SDL3-Triangle/triangle
 SDL3-Pseudo-Sega-Machine/triangle
+
+# SGDK build output
+out/
+*.elf
+*.lst
+symbol.txt
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.swp
+*~
