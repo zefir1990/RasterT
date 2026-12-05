@@ -28,6 +28,7 @@ into VDP tiles and upload changed tiles with DMA.
 | `SGDK-Cube-ASM-80x56-CANVAS-JOYPAD/` | Sega Genesis | Canvas cube rotated by joypad: D-pad = X/Y rotation, A/B = Z roll, START = reset. |
 | `SGDK-Cube-ASM-80x56-CANVAS-JOYPAD-FRAMESKIP-2/` | Sega Genesis | Joypad canvas cube that renders every 2nd vblank (frameskip 2) with doubled rotation speed. |
 | `SGDK-Cube-ASM-80x56-CANVAS-JOYPAD-FRAMESKIP-4/` | Sega Genesis | Joypad canvas cube that renders every 4th vblank (frameskip 4) with 4x rotation speed. |
+| `SGDK-Cube-ASM-160x112-CANVAS-JOYPAD-FRAMESKIP-4/` | Sega Genesis | Joypad + frameskip-4 cube at a 160x112 canvas (2x the 80x56 canvas). |
 | `SGDK-Teapot-ASM-80x56-CANVAS/` | Sega Genesis | Canonical Newell/Utah teapot (tessellated patch mesh), depth-sorted and shaded, into the centered 80x56 canvas. |
 | `SGDK-Teapot-ASM-FULLSCREEN/` | Sega Genesis | Same canonical teapot mesh rendered fullscreen at 1x (320x224), depth-sorted and shaded. |
 | `SGDK-Teapot-ASM-80x56-CANVAS-ASM-ONLY/` | Sega Genesis | The 80x56 teapot renderer implemented entirely in 68000 assembly (rotation, projection, depth shading, painter sort, tile clear/DMA) - no C. |
