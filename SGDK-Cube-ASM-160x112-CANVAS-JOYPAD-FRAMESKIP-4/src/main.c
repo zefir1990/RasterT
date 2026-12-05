@@ -99,8 +99,11 @@ static fix16 angleY = FIX16(0);
 static fix16 angleZ = FIX16(0);
 
 static Point previousPoints[CUBE_VERTICES];
-static bool previousVisible[CUBE_FACES];
 static bool hasPrevious = FALSE;
+
+static fix16 lastRenderAngleX = FIX16(0);
+static fix16 lastRenderAngleY = FIX16(0);
+static fix16 lastRenderAngleZ = FIX16(0);
 
 static void markDirtyRect(s16 minX, s16 minY, s16 maxX, s16 maxY)
 {
@@ -123,6 +126,23 @@ static void markDirtyRect(s16 minX, s16 minY, s16 maxX, s16 maxY)
         {
             dirty[ty * TILE_W + tx] = TRUE;
         }
+    }
+}
+
+static void clearBoundsTiles(s16 minX, s16 minY, s16 maxX, s16 maxY)
+{
+    s16 tx1 = minX >> 3;
+    s16 tx2 = maxX >> 3;
+    s16 ty1 = minY >> 3;
+    s16 ty2 = maxY >> 3;
+
+    for (s16 ty = ty1; ty <= ty2; ty++)
+    {
+        u32 *pixels = &tileData[(ty * TILE_W + tx1) * 8];
+        u32 *pixelsEnd = pixels + (tx2 - tx1 + 1) * 8;
+
+        while (pixels < pixelsEnd)
+            *pixels++ = 0;
     }
 }
 
@@ -253,11 +273,20 @@ static void drawFace(const Point *points, u16 faceIndex, u8 color)
     );
 }
 
-static void uploadDirtyTiles(void)
+static void uploadDirtyTiles(s16 minX, s16 minY, s16 maxX, s16 maxY)
 {
-    u16 i = 0;
+    if (minX > maxX || minY > maxY)
+        return;
 
-    while (i < TILE_COUNT)
+    s16 tx1 = minX >> 3;
+    s16 ty1 = minY >> 3;
+    s16 tx2 = maxX >> 3;
+    s16 ty2 = maxY >> 3;
+
+    u16 i = (u16)(ty1 * TILE_W + tx1);
+    u16 last = (u16)(ty2 * TILE_W + tx2);
+
+    while (i <= last)
     {
         if (!dirty[i])
         {
@@ -267,7 +296,7 @@ static void uploadDirtyTiles(void)
 
         u16 start = i;
 
-        while (i < TILE_COUNT && dirty[i])
+        while (i <= last && dirty[i])
             i++;
 
         u16 count = i - start;
@@ -343,27 +372,6 @@ int main(bool hardReset)
             continue;
         }
 
-        if (hasPrevious)
-        {
-            Bounds previousBounds = boundsOfPoints(previousPoints);
-
-            if (previousBounds.valid)
-            {
-                markDirtyRect(
-                    previousBounds.minX,
-                    previousBounds.minY,
-                    previousBounds.maxX,
-                    previousBounds.maxY
-                );
-            }
-
-            for (u16 face = 0; face < CUBE_FACES; face++)
-            {
-                if (previousVisible[face])
-                    drawFace(previousPoints, face, 0);
-            }
-        }
-
         u16 joy = JOY_readJoypad(JOY_1);
         fix16 speed = FIX16(8.0);
 
@@ -386,6 +394,24 @@ int main(bool hardReset)
         if (angleY >= FIX16(360.0)) angleY -= FIX16(360.0);
         if (angleZ < 0) angleZ += FIX16(360.0);
         if (angleZ >= FIX16(360.0)) angleZ -= FIX16(360.0);
+
+        if (hasPrevious &&
+            angleX == lastRenderAngleX &&
+            angleY == lastRenderAngleY &&
+            angleZ == lastRenderAngleZ)
+        {
+            SYS_doVBlankProcess();
+            continue;
+        }
+
+        Bounds previousBounds;
+        bool hasPreviousBounds = FALSE;
+
+        if (hasPrevious)
+        {
+            previousBounds = boundsOfPoints(previousPoints);
+            hasPreviousBounds = previousBounds.valid;
+        }
 
         fix16 ax = angleX;
         fix16 ay = angleY;
@@ -413,6 +439,23 @@ int main(bool hardReset)
         for (u16 face = 0; face < CUBE_FACES; face++)
             visible[face] = bounds.valid && faceIsVisible(points, cubeFaces[face]);
 
+        if (hasPreviousBounds)
+        {
+            markDirtyRect(
+                previousBounds.minX,
+                previousBounds.minY,
+                previousBounds.maxX,
+                previousBounds.maxY
+            );
+
+            clearBoundsTiles(
+                previousBounds.minX,
+                previousBounds.minY,
+                previousBounds.maxX,
+                previousBounds.maxY
+            );
+        }
+
         if (bounds.valid)
         {
             markDirtyRect(
@@ -429,15 +472,41 @@ int main(bool hardReset)
             }
         }
 
-        uploadDirtyTiles();
+        if (hasPreviousBounds && bounds.valid)
+        {
+            uploadDirtyTiles(
+                MIN(previousBounds.minX, bounds.minX),
+                MIN(previousBounds.minY, bounds.minY),
+                MAX(previousBounds.maxX, bounds.maxX),
+                MAX(previousBounds.maxY, bounds.maxY)
+            );
+        }
+        else if (hasPreviousBounds)
+        {
+            uploadDirtyTiles(
+                previousBounds.minX,
+                previousBounds.minY,
+                previousBounds.maxX,
+                previousBounds.maxY
+            );
+        }
+        else if (bounds.valid)
+        {
+            uploadDirtyTiles(
+                bounds.minX,
+                bounds.minY,
+                bounds.maxX,
+                bounds.maxY
+            );
+        }
 
         for (u16 i = 0; i < CUBE_VERTICES; i++)
             previousPoints[i] = points[i];
 
-        for (u16 face = 0; face < CUBE_FACES; face++)
-            previousVisible[face] = visible[face];
-
         hasPrevious = TRUE;
+        lastRenderAngleX = ax;
+        lastRenderAngleY = ay;
+        lastRenderAngleZ = az;
 
         SYS_doVBlankProcess();
     }
