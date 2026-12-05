@@ -77,63 +77,29 @@ fdiv:
         divs.w  %d1,%d0
         rts
 
-getsin:
-        move.w  %d0,%d1
-        lsr.w   #4,%d1
-        lsl.w   #1,%d1
-        lea     sin_table,%a0
-        move.w  (%a0,%d1.w),%d0
-        rts
-
-getcos:
-        move.w  %d0,%d1
-        lsr.w   #4,%d1
-        addi.w  #360,%d1
-        cmpi.w  #1440,%d1
-        blt     6f
-        subi.w  #1440,%d1
-6:      lsl.w   #1,%d1
-        lea     sin_table,%a0
-        move.w  (%a0,%d1.w),%d0
+div3:
+        muls.w  #21846,%d0
+        asr.l   #8,%d0
+        asr.l   #8,%d0
         rts
 
 compute_trig:
         move.w  angleVar,%d0
-        bsr     getcos
-        move.w  %d0,trigCx
-        move.w  angleVar,%d0
-        bsr     getsin
-        move.w  %d0,trigSx
-
-        move.w  angleVar,%d0
-        ext.l   %d0
-        lsl.l   #2,%d0
-        move.w  #5,%d1
-        divs.w  %d1,%d0
-        move.w  %d0,%d6
-
-        move.w  %d6,%d0
-        bsr     getcos
-        move.w  %d0,trigCy
-        move.w  %d6,%d0
-        bsr     getsin
-        move.w  %d0,trigSy
-
-        move.w  angleVar,%d0
-        ext.l   %d0
-        move.l  %d0,%d1
-        lsl.l   #1,%d0
-        add.l   %d1,%d0
-        move.w  #5,%d1
-        divs.w  %d1,%d0
-        move.w  %d0,%d6
-
-        move.w  %d6,%d0
-        bsr     getcos
-        move.w  %d0,trigCz
-        move.w  %d6,%d0
-        bsr     getsin
-        move.w  %d0,trigSz
+        lsr.w   #6,%d0
+        mulu.w  #12,%d0
+        lea     trig_table,%a0
+        move.w  (%a0,%d0.w),%d1
+        move.w  %d1,trigCx
+        move.w  2(%a0,%d0.w),%d1
+        move.w  %d1,trigSx
+        move.w  4(%a0,%d0.w),%d1
+        move.w  %d1,trigCy
+        move.w  6(%a0,%d0.w),%d1
+        move.w  %d1,trigSy
+        move.w  8(%a0,%d0.w),%d1
+        move.w  %d1,trigCz
+        move.w  10(%a0,%d0.w),%d1
+        move.w  %d1,trigSz
         rts
 
 transform_all:
@@ -340,9 +306,9 @@ cb_loop:
         ext.l   %d0
         mulu.w  #6,%d0
         add.w   4(%a4,%d0.w),%d3
-        ext.l   %d3
-        move.w  #3,%d1
-        divs.w  %d1,%d3
+        move.w  %d3,%d0
+        bsr     div3
+        move.w  %d0,%d3
         ext.l   %d3
         addi.l  #128,%d3
         asr.l   #3,%d3
@@ -405,17 +371,13 @@ dt_load:
         move.w  (%a2),%d0
         add.w   2(%a2),%d0
         add.w   4(%a2),%d0
-        ext.l   %d0
-        move.w  #3,%d1
-        divs.w  %d1,%d0
+        bsr     div3
         move.w  %d0,gx
         lea     ptY,%a3
         move.w  (%a3),%d0
         add.w   2(%a3),%d0
         add.w   4(%a3),%d0
-        ext.l   %d0
-        move.w  #3,%d1
-        divs.w  %d1,%d0
+        bsr     div3
         move.w  %d0,gy
 
         lea     ptX,%a2
