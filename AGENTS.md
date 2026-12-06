@@ -1,31 +1,48 @@
 # AGENTS.md
 
-Repository of software-rasterizer demos: two native SDL3 builds plus a family of
-Sega Genesis (SGDK) C and hand-written 68000-assembly variants for a triangle,
-a cube, and the Newell/Utah teapot (resolution, canvas, joypad, frameskip).
+Repository of software-rasterizer demos: two native SDL3 builds (a triangle)
+and one Sega Genesis (SGDK) build (a rotating cube). Current tree:
+
+- `SDL3-Triangle/`
+- `SDL3-Pseudo-Sega-Machine/`
+- `SGDK-Cube/`
 
 ## Layout
 
-- `SDL3-Triangle/`, `SDL3-Pseudo-Sega-Machine/` — native SDL3 demos (`Makefile` + `main.c`), output binary `triangle`.
-- `SGDK-Triangle/` — C reference SGDK project.
-- `SGDK-Triangle-ASM/` — SGDK project whose hot rasterizer is hand-written 68000 asm (`src/raster.s`), with a C front-end (`src/main.c`) for SGDK calls and math.
-- `SGDK-Cube-ASM/` — rotating 6-face cube (distinct face colors, back-face culled) reusing the same `src/raster.s`; C front-end only for geometry/projection.
-- `SGDK-Triangle-ASM-0-DOT-5-RES/` — half horizontal-resolution triangle; samples every 2nd column and fills whole bytes (both nibbles equal).
-- `SGDK-Cube-ASM-0-DOT-5-RES/` — half horizontal-resolution cube; same rasterizer variant.
-- `SGDK-Triangle-ASM-0-DOT-25-RES/` — quarter horizontal-resolution triangle; samples every 4th column and fills words (4 pixels per color).
-- `SGDK-Cube-ASM-0-DOT-25-RES/` — quarter horizontal-resolution cube; same rasterizer variant.
-- `SGDK-Cube-ASM-0-DOT-125-RES/` — one-eighth horizontal-resolution cube; samples one tile-aligned column per 8 pixels and fills one longword per tile row.
-- `SGDK-Cube-ASM-80x56-CANVAS/` — full 1px cube with the whole scene scaled 1/4 about the screen center into an 80x56 centered canvas (`project()` uses focal length/4).
-- `SGDK-Cube-ASM-BLOCKY-FULLSCREEN/` — fullscreen cube at 40x28 cell resolution; the rasterizer treats coords as cells and writes one solid 8x8 tile (8 longwords) per inside cell. Fastest scaling approach (blocky).
-- `SGDK-Cube-ASM-80x56-CANVAS-JOYPAD/` — canvas cube with joypad-controlled rotation (`JOY_init` + `JOY_readJoypad(JOY_1)`): D-pad adjusts X/Y angles, A/B adjust Z, START resets; angles kept in `angleX/Y/Z` and wrapped 0..360.
-- `SGDK-Cube-ASM-80x56-CANVAS-JOYPAD-FRAMESKIP-2/` — same joypad cube but renders only every 2nd vblank (`frameSkip` counter, skip branch still calls `SYS_doVBlankProcess`), with rotation speed doubled to keep the same angular velocity.
-- `SGDK-Cube-ASM-80x56-CANVAS-JOYPAD-FRAMESKIP-4/` — renders only every 4th vblank (`if (frameSkip & 3) skip`), rotation speed ×4 (`FIX16(8.0)`).
-- `SGDK-Cube-ASM-160x112-CANVAS-JOYPAD-FRAMESKIP-4/` — same joypad + frameskip-4 cube but 2x larger (focal `FIX16(55.0)` vs `27.5`) for a 160x112 canvas. Rendering is optimized: the previous frame is erased by zeroing its bbox tiles (`clearBoundsTiles`) instead of re-rasterizing faces, renders are skipped when `angleX/Y/Z` are unchanged, and dirty-tile DMA is bounded to the previous/current bbox (`uploadDirtyTiles`). `src/raster.s` computes each scanline's span endpoints arithmetically from the edge functions (one `divs.w` bound per edge) instead of stepping/tests per pixel; per-axis sin/cos are cached and identity rotation stages are skipped; the previous bounds are stored rather than recomputed. Output is byte-identical to the unoptimized version (verified across 260 emulated frames of single- and multi-axis rotation).
-- `SGDK-Teapot-ASM-80x56-CANVAS/` — canonical Newell/Utah teapot mesh (`src/teapot_mesh.h`, tessellated from the three.js TeapotGeometry patch data, with proper pole caps and welded seams) into the 80x56 center canvas; painter depth buckets + normal shading.
-- `SGDK-Teapot-ASM-FULLSCREEN/` — same canonical teapot mesh rendered fullscreen at 1x (320x224). `fix16` is 16-bit (10 int / 6 frac bits), so mesh coordinates use `×64` scaling; keep per-product values under ~511 to avoid fix16 overflow.
-- `SGDK-Teapot-ASM-80x56-CANVAS-ASM-ONLY/` — the whole 80x56 teapot front-end in 68000 asm: `src/main.s` (trig LUT, fixed-point mul/div, rotation/projection, depth shading, painter buckets, tile clear, dirty DMA), `src/raster.s`, `src/data.s` (mesh, sin LUT, palette, tilemap). No application C files. Watch: 68000 indexed addressing is unscaled (multiply index for word tables); convert fix16 to int (`>>6`) before adding screen center.
-- `SGDK-Teapot-ASM-80x56-CANVAS-ASM-ONLY-NO-SHADING/` — same asm-only renderer with shading removed (flat single-color faces); `compute_buckets` still computes the depth bucket for painter ordering but writes a constant shade.
-- `SGDK-Triangle-ASM/tools/blastem_compare.py` — BlastEm-based frame-by-frame verifier.
+- `SDL3-Triangle/` — native SDL3 demo (`Makefile` + `main.c`), 640x480
+  floating-point reference; binary `triangle`.
+- `SDL3-Pseudo-Sega-Machine/` — native SDL3 demo at Genesis resolution 320x224,
+  scaled 3x, with a Genesis-style software framebuffer; binary `triangle`.
+- `SGDK-Cube/` — Sega Genesis rotating 6-face cube. `src/main.c` is the C
+  front-end (joypad, rotation/projection, dirty-tile upload, border) and
+  `src/raster.s` is the hand-written 68000 scanline rasterizer.
+
+## SGDK-Cube facts
+
+- Video: 320x224, 40x28 tile grid, `TILE_BASE = TILE_USER_INDEX`. One palette
+  entry per face color; `tileData` is a per-position tile framebuffer in RAM
+  (`u32[TILE_W*TILE_H*8]`), `dirty[]` marks tiles to upload.
+- Geometry: cube vertices `±FIX16(1.0)`; `project()` uses
+  `cameraDistance = FIX16(4.0)`, `focalLength = FIX16(55.0)`, centered at
+  (160,112). Faces are back-face culled before rasterizing.
+- Joypad: `JOY_init()` then `JOY_readJoypad(JOY_1)`; D-pad rotates X/Y, A/B roll
+  Z, START resets. Angles kept in `angleX/Y/Z`, wrapped 0..360.
+- Timing: frameskip 4 (render every 4th vblank; skip branch still calls
+  `SYS_doVBlankProcess`), rotation `speed = FIX16(8.0)` per rendered frame.
+- Optimizations in `main.c`:
+  - idle skip when `angleX/Y/Z` are unchanged since the last rendered frame;
+  - per-axis sin/cos caching; identity rotation stages skipped exactly;
+  - previous bounds stored (`lastBounds`) rather than recomputed;
+  - previous frame erased by zeroing its bbox tiles (`clearBoundsTiles`), not by
+    re-rasterizing faces;
+  - dirty-tile DMA bounded to the previous/current bbox (`uploadDirtyTiles`).
+- Canvas border: a centered 160x112 canvas at (80,56)..(239,167) with a 1px
+  white border (`CANVAS_*`, color 1). `drawCanvasBorder()` writes it into
+  `tileData` once at init and those tiles are uploaded; the cube footprint is
+  ~48x48 max and never reaches the border tiles, so the border persists across
+  frames without being re-cleared or re-uploaded.
+- `initializeVideo()` uses `VDP_fillTileData(0, ...)` (a VDP DMA fill) to clear
+  all tiles once.
 
 ## Toolchain
 
@@ -43,7 +60,7 @@ PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8
 
 ## Build
 
-Genesis projects (run inside any `SGDK-*` project directory):
+Genesis project:
 
 ```sh
 PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8
@@ -51,46 +68,41 @@ PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8
 
 Output ROM: `out/rom.bin`. Optionally `make clean`.
 
-`src/rom_header.c` is copied from the GDK by the SGDK makefile; it is currently
-tracked in git, so rebuilds may mark it modified (that is expected).
+`src/rom_header.c` is copied from the GDK by the SGDK makefile; it is tracked in
+git, so rebuilds may mark it modified (that is expected).
 
 Native SDL3 demos: run `make` in their directory; the binary is `triangle`.
-
-## Verify (BlastEm)
-
-`blastem` is installed at `/opt/homebrew/bin/blastem`. Build both Genesis ROMs,
-then compare the ASM build against the C reference:
-
-```sh
-python3 SGDK-Triangle-ASM/tools/blastem_compare.py --frames 20 --render
-```
-
-The harness drives BlastEm's GDB stub (`blastem ROM -D`), breaks at each
-`SYS_doVBlankProcessEx` call, dumps `tileData` (35,840 bytes) and compares it
-byte-for-byte frame-by-frame. It resolves `SYS_doVBlankProcessEx*` and `tileData`
-from each project's `out/release/symbol.txt`, so breakpoint addresses stay
-correct after rebuilds. Exit code is non-zero on any difference.
-
-Any change to `src/raster.s` must keep output byte-identical to `SGDK-Triangle`
-(or any intentional difference must be explained). Do not weaken the comparison.
 
 ## Assembly conventions for `src/raster.s`
 
 - Assembled through GCC with `-Wa,--register-prefix-optional,--bitwise-or`.
   Use `%` register prefixes; avoid `|` line comments.
 - C symbols in this m68k-elf toolchain have no leading underscore.
-- `asm_rasterize(const s32 *params)` receives one pointer at `4(%sp)`. Preserve
-  callee-saved `d2-d7/a2-a6`; `d0-d1/a0-a1` are scratch.
+- `asm_rasterize(const s32 *params)` receives one pointer at `4(%sp)`.
+  `params` = `{ ax, ay, bx, by, cx, cy, color, tileData }` (8 longs).
+  Preserve callee-saved `d2-d7/a2-a6`; `d0-d1/a0-a1` are scratch.
+- The function reserves a 128-byte frame and keeps its base in `%a4` so the
+  `bsr`-called per-edge helper can address frame slots (`bsr` shifts `%sp`).
 - 68000 immediate shifts are limited to 1..8; use `swap` for a 16-bit shift.
-- `muls.w`/`mulu.w` are 16x16; ensure operands fit signed 16-bit (true for this
-  demo's on-screen coordinates).
-- The scanline edge values are stepped incrementally; avoid reintroducing
-  per-pixel or per-scanline multiplies.
+- `muls.w`/`mulu.w` are 16x16 and `divs.w` is 32/16; ensure operands fit signed
+  16-bit (true for on-screen coordinates and edge slopes).
+- Scanline span is computed, not stepped: clamp the bbox to [0..319]x[0..223],
+  then for `t = x - minX` derive
+  - lower bound from edges with slope > 0 and value < 0 using
+    `ceil(-value / slope)` (add 1 when the remainder is non-zero),
+  - upper bound from edges with slope < 0 and value >= 0 using
+    `floor(value / -slope)`,
+  - empty row if a slope-0 edge is negative or a negative-slope edge starts
+    negative; treat `divs.w` overflow as out of range.
+  Then fill `[minX+lower .. minX+upper]`; interior tile rows are written as full
+  longwords with nibble masks at the ends (`L_mask_table`).
 
 ## Notes / gotchas
 
-- BlastEm's GDB stub caps each memory read at 255 bytes; the harness chunks
-  reads accordingly.
+- `blastem` is available at `/opt/homebrew/bin/blastem`; `blastem ROM -D` starts
+  the GDB stub (per-frame breakpoint at `SYS_doVBlankProcessEx`, then read the
+  `tileData` symbol) for framebuffer comparisons. A `tileData` dump is 35,840
+  bytes; the GDB stub caps each read at 255 bytes.
 - `.gitignore` ignores `out/`, `*.elf`, `*.lst`, `symbol.txt`, and Python caches.
   Do not commit build output.
 - Only commit when explicitly asked, and never push without being asked.

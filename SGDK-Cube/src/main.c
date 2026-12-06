@@ -17,6 +17,13 @@
 #define TILE_COUNT (TILE_W * TILE_H)
 #define TILE_BASE TILE_USER_INDEX
 
+#define CANVAS_X 80
+#define CANVAS_Y 56
+#define CANVAS_W 160
+#define CANVAS_H 112
+#define CANVAS_BORDER_COLOR 1
+#define CANVAS_BORDER_THICKNESS 1
+
 #define CUBE_VERTICES 8
 #define CUBE_FACES 6
 
@@ -154,6 +161,47 @@ static void clearBoundsTiles(s16 minX, s16 minY, s16 maxX, s16 maxY)
 
         while (pixels < pixelsEnd)
             *pixels++ = 0;
+    }
+}
+
+static void setPixel(u16 x, u16 y, u8 color)
+{
+    if (x >= SCREEN_W || y >= SCREEN_H)
+        return;
+
+    u16 tileIndex = (y >> 3) * TILE_W + (x >> 3);
+    u8 *tileBytes = (u8 *)&tileData[tileIndex * 8];
+    u16 byteIndex = (y & 7) * 4 + ((x & 7) >> 1);
+
+    if (x & 1)
+        tileBytes[byteIndex] = (tileBytes[byteIndex] & 0xF0) | (color & 0x0F);
+    else
+        tileBytes[byteIndex] = (tileBytes[byteIndex] & 0x0F) | ((color & 0x0F) << 4);
+}
+
+static void drawCanvasBorder(void)
+{
+    s16 right = CANVAS_X + CANVAS_W - 1;
+    s16 bottom = CANVAS_Y + CANVAS_H - 1;
+
+    for (u16 thickness = 0; thickness < CANVAS_BORDER_THICKNESS; thickness++)
+    {
+        s16 left = CANVAS_X + thickness;
+        s16 top = CANVAS_Y + thickness;
+        s16 edgeRight = right - thickness;
+        s16 edgeBottom = bottom - thickness;
+
+        for (s16 x = left; x <= edgeRight; x++)
+        {
+            setPixel(x, top, CANVAS_BORDER_COLOR);
+            setPixel(x, edgeBottom, CANVAS_BORDER_COLOR);
+        }
+
+        for (s16 y = top; y <= edgeBottom; y++)
+        {
+            setPixel(left, y, CANVAS_BORDER_COLOR);
+            setPixel(edgeRight, y, CANVAS_BORDER_COLOR);
+        }
     }
 }
 
@@ -368,6 +416,14 @@ static void initializeVideo(void)
         TILE_W,
         DMA
     );
+
+    drawCanvasBorder();
+
+    s16 canvasRight = CANVAS_X + CANVAS_W - 1;
+    s16 canvasBottom = CANVAS_Y + CANVAS_H - 1;
+
+    markDirtyRect(CANVAS_X, CANVAS_Y, canvasRight, canvasBottom);
+    uploadDirtyTiles(CANVAS_X, CANVAS_Y, canvasRight, canvasBottom);
 
     VDP_setEnable(TRUE);
 }
