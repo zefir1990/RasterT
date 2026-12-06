@@ -72,11 +72,11 @@ cd SGDK-Cube
 PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8
 ```
 
-The ROM is written to `out/rom.bin` (checksum applied). Run it in any Genesis
-emulator, e.g.:
+The ROM is written to `out/rom.bin` (checksum applied); a prebuilt copy is
+included at `SGDK-Cube/rom.bin`. Run it in any Genesis emulator, e.g.:
 
 ```sh
-blastem out/rom.bin
+blastem out/rom.bin     # or: blastem rom.bin (prebuilt)
 ```
 
 Other targets: `make clean`.
