@@ -15,18 +15,22 @@ DMA.
 | --- | --- | --- |
 | `SDL3-Triangle/` | Native | SDL3, 640x480, floating-point reference. |
 | `SDL3-Pseudo-Sega-Machine/` | Native | SDL3 at Genesis resolution 320x224 (scaled 3x), Genesis-style software framebuffer. |
-| `SGDK-Cube/` | Sega Genesis | Joypad-controlled rotating 6-face cube (distinct face colors, back-face culled) on a centered 160x112 canvas with a white border frame. Frameskip 4. C front-end plus a hand-written 68000 rasterizer. |
+| `SGDK-Cube/` | Sega Genesis | Joypad-controlled rotating 6-face cubes (distinct face colors, back-face culled) placed in a centered 160x112 region; each cube has its own orientation. Frameskip 4. C front-end plus a hand-written 68000 rasterizer. |
 
 ### SGDK-Cube details
 
-- 320x224, one palette entry per face color; the cube is centered on a
-  160x112 canvas at (80,56)..(239,167) drawn with a 1px white border.
-- Joypad: D-pad rotates X/Y, A/B roll Z, START resets the angles.
+- 320x224, one palette entry per face color; cubes are placed within a centered
+  160x112 region at (80,56)..(239,167) (a placement bound; no border is drawn).
+- Joypad: the D-pad delta rotates every cube while each keeps its own angles; A
+  adds a cube at a random position within the camera's view, with a random
+  bounded depth (near..far) and a random orientation; B removes the most
+  recently added cube; START resets all angles.
+  Up to 8 cubes are kept and drawn back-to-front by depth.
 - Renders every 4th vblank (frameskip 4); rotation speed is scaled to keep the
   same angular velocity.
-- The previous frame's cube footprint is erased by zeroing its bbox tiles in RAM
-  (no re-rasterizing to erase); renders are skipped when the angles are
-  unchanged; per-axis sin/cos are cached and identity rotation stages skipped.
+- The previous frame's footprint is erased by zeroing its bbox tiles in RAM (no
+  re-rasterizing to erase); renders are skipped when nothing changed (no
+  rotation, add, or remove); identity rotation stages are skipped.
 - `src/raster.s` computes each scanline's span endpoints arithmetically from the
   edge functions (one `divs.w` bound per edge) and fills whole tile rows with
   nibble masks, instead of testing edges per pixel.

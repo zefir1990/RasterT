@@ -21,8 +21,12 @@
 #define CANVAS_Y 56
 #define CANVAS_W 160
 #define CANVAS_H 112
-#define CANVAS_BORDER_COLOR 1
-#define CANVAS_BORDER_THICKNESS 1
+
+#define MAX_CUBES 8
+#define CUBE_NEAR_DEPTH FIX16(3.5)
+#define CUBE_FAR_DEPTH FIX16(6.0)
+#define CUBE_CAMERA_DISTANCE FIX16(4.0)
+#define CUBE_FOCAL_LENGTH FIX16(55.0)
 
 #define CUBE_VERTICES 8
 #define CUBE_FACES 6
@@ -49,6 +53,14 @@ typedef struct
     bool valid;
 } Bounds;
 
+typedef struct
+{
+    Vec3 position;
+    fix16 angleX;
+    fix16 angleY;
+    fix16 angleZ;
+} CubeInstance;
+
 extern void asm_rasterize(const s32 *params);
 
 static u32 tileData[TILE_COUNT * 8];
@@ -56,6 +68,11 @@ static u8 dirty[TILE_COUNT];
 static u16 tileMap[TILE_COUNT];
 
 static s32 rasterParams[8];
+
+static CubeInstance cubes[MAX_CUBES];
+static u16 cubeCount = 1;
+static bool sceneDirty = TRUE;
+static u16 previousJoy = 0;
 
 static const Vec3 cubeVertices[CUBE_VERTICES] =
 {
@@ -101,27 +118,9 @@ static const u16 palette[16] =
     RGB24_TO_VDPCOLOR(0xFFFF80)
 };
 
-static fix16 angleX = FIX16(0);
-static fix16 angleY = FIX16(0);
-static fix16 angleZ = FIX16(0);
-
 static Bounds lastBounds;
 static bool hasLastBounds = FALSE;
 static bool hasRendered = FALSE;
-
-static fix16 lastRenderAngleX = FIX16(0);
-static fix16 lastRenderAngleY = FIX16(0);
-static fix16 lastRenderAngleZ = FIX16(0);
-
-static fix16 cachedAngleX = FIX16(0);
-static fix16 cachedCosX = FIX16(1.0);
-static fix16 cachedSinX = FIX16(0);
-static fix16 cachedAngleY = FIX16(0);
-static fix16 cachedCosY = FIX16(1.0);
-static fix16 cachedSinY = FIX16(0);
-static fix16 cachedAngleZ = FIX16(0);
-static fix16 cachedCosZ = FIX16(1.0);
-static fix16 cachedSinZ = FIX16(0);
 
 static void markDirtyRect(s16 minX, s16 minY, s16 maxX, s16 maxY)
 {
@@ -164,45 +163,67 @@ static void clearBoundsTiles(s16 minX, s16 minY, s16 maxX, s16 maxY)
     }
 }
 
-static void setPixel(u16 x, u16 y, u8 color)
+static void expandBounds(Bounds *accumulator, const Bounds *bounds)
 {
-    if (x >= SCREEN_W || y >= SCREEN_H)
+    if (!bounds->valid)
         return;
 
-    u16 tileIndex = (y >> 3) * TILE_W + (x >> 3);
-    u8 *tileBytes = (u8 *)&tileData[tileIndex * 8];
-    u16 byteIndex = (y & 7) * 4 + ((x & 7) >> 1);
+    if (!accumulator->valid)
+    {
+        *accumulator = *bounds;
+        return;
+    }
 
-    if (x & 1)
-        tileBytes[byteIndex] = (tileBytes[byteIndex] & 0xF0) | (color & 0x0F);
-    else
-        tileBytes[byteIndex] = (tileBytes[byteIndex] & 0x0F) | ((color & 0x0F) << 4);
+    accumulator->minX = MIN(accumulator->minX, bounds->minX);
+    accumulator->minY = MIN(accumulator->minY, bounds->minY);
+    accumulator->maxX = MAX(accumulator->maxX, bounds->maxX);
+    accumulator->maxY = MAX(accumulator->maxY, bounds->maxY);
 }
 
-static void drawCanvasBorder(void)
+static fix16 wrapAngle(fix16 angle)
 {
-    s16 right = CANVAS_X + CANVAS_W - 1;
-    s16 bottom = CANVAS_Y + CANVAS_H - 1;
+    if (angle < 0)
+        angle += FIX16(360.0);
 
-    for (u16 thickness = 0; thickness < CANVAS_BORDER_THICKNESS; thickness++)
-    {
-        s16 left = CANVAS_X + thickness;
-        s16 top = CANVAS_Y + thickness;
-        s16 edgeRight = right - thickness;
-        s16 edgeBottom = bottom - thickness;
+    if (angle >= FIX16(360.0))
+        angle -= FIX16(360.0);
 
-        for (s16 x = left; x <= edgeRight; x++)
-        {
-            setPixel(x, top, CANVAS_BORDER_COLOR);
-            setPixel(x, edgeBottom, CANVAS_BORDER_COLOR);
-        }
+    return angle;
+}
 
-        for (s16 y = top; y <= edgeBottom; y++)
-        {
-            setPixel(left, y, CANVAS_BORDER_COLOR);
-            setPixel(edgeRight, y, CANVAS_BORDER_COLOR);
-        }
-    }
+static void addCube(void)
+{
+    if (cubeCount >= MAX_CUBES)
+        return;
+
+    s16 targetX = CANVAS_X + 20 + (s16)(random() % (CANVAS_W - 40));
+    s16 targetY = CANVAS_Y + 16 + (s16)(random() % (CANVAS_H - 32));
+    fix16 depthRange = CUBE_FAR_DEPTH - CUBE_NEAR_DEPTH;
+    fix16 depth = CUBE_NEAR_DEPTH + (fix16)(random() % (depthRange + 1));
+
+    fix16 offsetX = targetX - 160;
+    fix16 offsetY = targetY - 112;
+
+    cubes[cubeCount].position.x =
+        F16_div(F16_mul(FIX16(offsetX), depth), CUBE_FOCAL_LENGTH);
+    cubes[cubeCount].position.y =
+        -F16_div(F16_mul(FIX16(offsetY), depth), CUBE_FOCAL_LENGTH);
+    cubes[cubeCount].position.z = depth - CUBE_CAMERA_DISTANCE;
+    cubes[cubeCount].angleX = (fix16)(random() % (360 * 64));
+    cubes[cubeCount].angleY = (fix16)(random() % (360 * 64));
+    cubes[cubeCount].angleZ = (fix16)(random() % (360 * 64));
+
+    cubeCount++;
+    sceneDirty = TRUE;
+}
+
+static void removeCube(void)
+{
+    if (cubeCount == 0)
+        return;
+
+    cubeCount--;
+    sceneDirty = TRUE;
 }
 
 static fix16 multiply(fix16 a, fix16 b)
@@ -244,19 +265,16 @@ static Vec3 rotateXYZ(Vec3 v, fix16 cx, fix16 sx, fix16 cy, fix16 sy, fix16 cz, 
 
 static Point project(Vec3 v)
 {
-    fix16 cameraDistance = FIX16(4.0);
-    fix16 focalLength = FIX16(55.0);
-
-    fix16 z = v.z + cameraDistance;
+    fix16 z = v.z + CUBE_CAMERA_DISTANCE;
 
     Point p;
 
     p.x = 160 + F16_toInt(
-        F16_div(multiply(v.x, focalLength), z)
+        F16_div(multiply(v.x, CUBE_FOCAL_LENGTH), z)
     );
 
     p.y = 112 - F16_toInt(
-        F16_div(multiply(v.y, focalLength), z)
+        F16_div(multiply(v.y, CUBE_FOCAL_LENGTH), z)
     );
 
     return p;
@@ -417,14 +435,6 @@ static void initializeVideo(void)
         DMA
     );
 
-    drawCanvasBorder();
-
-    s16 canvasRight = CANVAS_X + CANVAS_W - 1;
-    s16 canvasBottom = CANVAS_Y + CANVAS_H - 1;
-
-    markDirtyRect(CANVAS_X, CANVAS_Y, canvasRight, canvasBottom);
-    uploadDirtyTiles(CANVAS_X, CANVAS_Y, canvasRight, canvasBottom);
-
     VDP_setEnable(TRUE);
 }
 
@@ -449,32 +459,48 @@ int main(bool hardReset)
         }
 
         u16 joy = JOY_readJoypad(JOY_1);
+        u16 pressed = joy & ~previousJoy;
         fix16 speed = FIX16(8.0);
 
-        if (joy & BUTTON_START)
+        if (pressed & BUTTON_A) addCube();
+        if (pressed & BUTTON_B) removeCube();
+
+        bool orientationDirty = FALSE;
+
+        if (pressed & BUTTON_START)
         {
-            angleX = FIX16(0);
-            angleY = FIX16(0);
-            angleZ = FIX16(0);
+            for (u16 cube = 0; cube < cubeCount; cube++)
+            {
+                cubes[cube].angleX = FIX16(0);
+                cubes[cube].angleY = FIX16(0);
+                cubes[cube].angleZ = FIX16(0);
+            }
+
+            orientationDirty = TRUE;
         }
-        if (joy & BUTTON_LEFT) angleY -= speed;
-        if (joy & BUTTON_RIGHT) angleY += speed;
-        if (joy & BUTTON_UP) angleX -= speed;
-        if (joy & BUTTON_DOWN) angleX += speed;
-        if (joy & BUTTON_A) angleZ -= speed;
-        if (joy & BUTTON_B) angleZ += speed;
 
-        if (angleX < 0) angleX += FIX16(360.0);
-        if (angleX >= FIX16(360.0)) angleX -= FIX16(360.0);
-        if (angleY < 0) angleY += FIX16(360.0);
-        if (angleY >= FIX16(360.0)) angleY -= FIX16(360.0);
-        if (angleZ < 0) angleZ += FIX16(360.0);
-        if (angleZ >= FIX16(360.0)) angleZ -= FIX16(360.0);
+        fix16 deltaX = FIX16(0);
+        fix16 deltaY = FIX16(0);
 
-        if (hasRendered &&
-            angleX == lastRenderAngleX &&
-            angleY == lastRenderAngleY &&
-            angleZ == lastRenderAngleZ)
+        if (joy & BUTTON_LEFT) deltaY -= speed;
+        if (joy & BUTTON_RIGHT) deltaY += speed;
+        if (joy & BUTTON_UP) deltaX -= speed;
+        if (joy & BUTTON_DOWN) deltaX += speed;
+
+        if ((deltaX != FIX16(0)) || (deltaY != FIX16(0)))
+        {
+            for (u16 cube = 0; cube < cubeCount; cube++)
+            {
+                cubes[cube].angleX = wrapAngle(cubes[cube].angleX + deltaX);
+                cubes[cube].angleY = wrapAngle(cubes[cube].angleY + deltaY);
+            }
+
+            orientationDirty = TRUE;
+        }
+
+        previousJoy = joy;
+
+        if (!sceneDirty && !orientationDirty && hasRendered)
         {
             SYS_doVBlankProcess();
             continue;
@@ -483,50 +509,58 @@ int main(bool hardReset)
         Bounds previousBounds = lastBounds;
         bool hasPreviousBounds = hasLastBounds;
 
-        fix16 ax = angleX;
-        fix16 ay = angleY;
-        fix16 az = angleZ;
+        Point cubePoints[MAX_CUBES][CUBE_VERTICES];
+        Bounds cubeBounds[MAX_CUBES];
+        fix16 cubeDepth[MAX_CUBES];
+        u16 drawOrder[MAX_CUBES];
 
-        if (ax != cachedAngleX)
-        {
-            cachedAngleX = ax;
-            cachedCosX = F16_cos(ax);
-            cachedSinX = F16_sin(ax);
-        }
-        if (ay != cachedAngleY)
-        {
-            cachedAngleY = ay;
-            cachedCosY = F16_cos(ay);
-            cachedSinY = F16_sin(ay);
-        }
-        if (az != cachedAngleZ)
-        {
-            cachedAngleZ = az;
-            cachedCosZ = F16_cos(az);
-            cachedSinZ = F16_sin(az);
-        }
+        Bounds sceneBounds;
+        sceneBounds.valid = FALSE;
 
-        fix16 cx = cachedCosX;
-        fix16 sx = cachedSinX;
-        fix16 cy = cachedCosY;
-        fix16 sy = cachedSinY;
-        fix16 cz = cachedCosZ;
-        fix16 sz = cachedSinZ;
-
-        Point points[CUBE_VERTICES];
-
-        for (u16 i = 0; i < CUBE_VERTICES; i++)
+        for (u16 cube = 0; cube < cubeCount; cube++)
         {
-            Vec3 v = rotateXYZ(cubeVertices[i], cx, sx, cy, sy, cz, sz);
-            points[i] = project(v);
+            Vec3 position = cubes[cube].position;
+
+            fix16 cx = F16_cos(cubes[cube].angleX);
+            fix16 sx = F16_sin(cubes[cube].angleX);
+            fix16 cy = F16_cos(cubes[cube].angleY);
+            fix16 sy = F16_sin(cubes[cube].angleY);
+            fix16 cz = F16_cos(cubes[cube].angleZ);
+            fix16 sz = F16_sin(cubes[cube].angleZ);
+
+            for (u16 vertex = 0; vertex < CUBE_VERTICES; vertex++)
+            {
+                Vec3 rotated = rotateXYZ(cubeVertices[vertex], cx, sx, cy, sy, cz, sz);
+
+                rotated.x += position.x;
+                rotated.y += position.y;
+                rotated.z += position.z;
+
+                cubePoints[cube][vertex] = project(rotated);
+            }
+
+            cubeBounds[cube] = boundsOfPoints(cubePoints[cube]);
+            cubeDepth[cube] = position.z + CUBE_CAMERA_DISTANCE;
+
+            expandBounds(&sceneBounds, &cubeBounds[cube]);
         }
 
-        Bounds bounds = boundsOfPoints(points);
+        for (u16 cube = 0; cube < cubeCount; cube++)
+            drawOrder[cube] = cube;
 
-        bool visible[CUBE_FACES];
+        for (u16 i = 1; i < cubeCount; i++)
+        {
+            u16 key = drawOrder[i];
+            s16 j = (s16)i - 1;
 
-        for (u16 face = 0; face < CUBE_FACES; face++)
-            visible[face] = bounds.valid && faceIsVisible(points, cubeFaces[face]);
+            while (j >= 0 && cubeDepth[drawOrder[j]] < cubeDepth[key])
+            {
+                drawOrder[j + 1] = drawOrder[j];
+                j--;
+            }
+
+            drawOrder[j + 1] = key;
+        }
 
         if (hasPreviousBounds)
         {
@@ -545,56 +579,52 @@ int main(bool hardReset)
             );
         }
 
-        if (bounds.valid)
+        if (sceneBounds.valid)
         {
             markDirtyRect(
-                bounds.minX,
-                bounds.minY,
-                bounds.maxX,
-                bounds.maxY
+                sceneBounds.minX,
+                sceneBounds.minY,
+                sceneBounds.maxX,
+                sceneBounds.maxY
             );
 
-            for (u16 face = 0; face < CUBE_FACES; face++)
+            for (u16 index = 0; index < cubeCount; index++)
             {
-                if (visible[face])
-                    drawFace(points, face, faceColors[face]);
+                u16 cube = drawOrder[index];
+
+                if (!cubeBounds[cube].valid)
+                    continue;
+
+                for (u16 face = 0; face < CUBE_FACES; face++)
+                {
+                    if (faceIsVisible(cubePoints[cube], cubeFaces[face]))
+                        drawFace(cubePoints[cube], face, faceColors[face]);
+                }
             }
         }
 
-        if (hasPreviousBounds && bounds.valid)
+        Bounds uploadBounds;
+        uploadBounds.valid = FALSE;
+
+        if (hasPreviousBounds)
+            expandBounds(&uploadBounds, &previousBounds);
+        if (sceneBounds.valid)
+            expandBounds(&uploadBounds, &sceneBounds);
+
+        if (uploadBounds.valid)
         {
             uploadDirtyTiles(
-                MIN(previousBounds.minX, bounds.minX),
-                MIN(previousBounds.minY, bounds.minY),
-                MAX(previousBounds.maxX, bounds.maxX),
-                MAX(previousBounds.maxY, bounds.maxY)
-            );
-        }
-        else if (hasPreviousBounds)
-        {
-            uploadDirtyTiles(
-                previousBounds.minX,
-                previousBounds.minY,
-                previousBounds.maxX,
-                previousBounds.maxY
-            );
-        }
-        else if (bounds.valid)
-        {
-            uploadDirtyTiles(
-                bounds.minX,
-                bounds.minY,
-                bounds.maxX,
-                bounds.maxY
+                uploadBounds.minX,
+                uploadBounds.minY,
+                uploadBounds.maxX,
+                uploadBounds.maxY
             );
         }
 
-        lastBounds = bounds;
-        hasLastBounds = bounds.valid;
+        lastBounds = sceneBounds;
+        hasLastBounds = sceneBounds.valid;
         hasRendered = TRUE;
-        lastRenderAngleX = ax;
-        lastRenderAngleY = ay;
-        lastRenderAngleZ = az;
+        sceneDirty = FALSE;
 
         SYS_doVBlankProcess();
     }

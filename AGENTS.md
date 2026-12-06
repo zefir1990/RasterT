@@ -13,8 +13,8 @@ and one Sega Genesis (SGDK) build (a rotating cube). Current tree:
   floating-point reference; binary `triangle`.
 - `SDL3-Pseudo-Sega-Machine/` — native SDL3 demo at Genesis resolution 320x224,
   scaled 3x, with a Genesis-style software framebuffer; binary `triangle`.
-- `SGDK-Cube/` — Sega Genesis rotating 6-face cube. `src/main.c` is the C
-  front-end (joypad, rotation/projection, dirty-tile upload, border) and
+- `SGDK-Cube/` — Sega Genesis rotating 6-face cubes. `src/main.c` is the C
+  front-end (joypad, per-cube rotation/projection, dirty-tile upload) and
   `src/raster.s` is the hand-written 68000 scanline rasterizer.
 
 ## SGDK-Cube facts
@@ -25,22 +25,30 @@ and one Sega Genesis (SGDK) build (a rotating cube). Current tree:
 - Geometry: cube vertices `±FIX16(1.0)`; `project()` uses
   `cameraDistance = FIX16(4.0)`, `focalLength = FIX16(55.0)`, centered at
   (160,112). Faces are back-face culled before rasterizing.
-- Joypad: `JOY_init()` then `JOY_readJoypad(JOY_1)`; D-pad rotates X/Y, A/B roll
-  Z, START resets. Angles kept in `angleX/Y/Z`, wrapped 0..360.
+- Multiple cubes: `cubes[MAX_CUBES]` (8) with `cubeCount`, starting with one at
+  the origin. A/B are edge-detected (`pressed = joy & ~previousJoy`, press not
+  hold). `addCube()` picks a random on-screen target inside the 160x112 region
+  (80,56)..(239,167) plus a random, bounded camera depth
+  (`CUBE_NEAR_DEPTH..CUBE_FAR_DEPTH`, 3.5..6.0), converts it to a view-space
+  position, and appends it with a random orientation; `removeCube()` pops the
+  most recently added. `sceneDirty` forces a redraw on add/remove. Cubes are
+  drawn back-to-front (sorted by camera-space depth) with per-cube back-face
+  culling.
+- Per-cube rotation: each `CubeInstance` stores its own `angleX/Y/Z`. The D-pad
+  delta is applied to every cube (`wrapAngle`), so they keep independent
+  orientations; START resets all angles to 0.
 - Timing: frameskip 4 (render every 4th vblank; skip branch still calls
   `SYS_doVBlankProcess`), rotation `speed = FIX16(8.0)` per rendered frame.
 - Optimizations in `main.c`:
-  - idle skip when `angleX/Y/Z` are unchanged since the last rendered frame;
-  - per-axis sin/cos caching; identity rotation stages skipped exactly;
+  - idle skip when there is no rotation/add/remove (`sceneDirty` false and the
+    D-pad/START were not pressed);
+  - identity rotation stages skipped exactly;
   - previous bounds stored (`lastBounds`) rather than recomputed;
   - previous frame erased by zeroing its bbox tiles (`clearBoundsTiles`), not by
     re-rasterizing faces;
   - dirty-tile DMA bounded to the previous/current bbox (`uploadDirtyTiles`).
-- Canvas border: a centered 160x112 canvas at (80,56)..(239,167) with a 1px
-  white border (`CANVAS_*`, color 1). `drawCanvasBorder()` writes it into
-  `tileData` once at init and those tiles are uploaded; the cube footprint is
-  ~48x48 max and never reaches the border tiles, so the border persists across
-  frames without being re-cleared or re-uploaded.
+- The 160x112 region (80,56)..(239,167) is only a placement bound for added
+  cubes; there is no drawn border.
 - `initializeVideo()` uses `VDP_fillTileData(0, ...)` (a VDP DMA fill) to clear
   all tiles once.
 
