@@ -9,6 +9,8 @@ into a framebuffer, and presents the result. The Genesis version rasterizes into
 a CPU-side tile framebuffer, then uploads only the changed 8x8 tiles to VRAM with
 DMA.
 
+![SGDK-Cube running on Sega Genesis](Screenshot.webp)
+
 ## Projects
 
 | Directory | Target | Description |
@@ -36,6 +38,9 @@ DMA.
   nibble masks, instead of testing edges per pixel.
 - Dirty tiles are marked and uploaded via a single DMA queue; the initial
   full-screen tile clear uses a VDP DMA fill.
+- Footer text `RasterT by zefir1990 (2026)` plus a controls line (rows 26/27)
+  is rendered with a custom demoscene font: 5x7 glyphs with a per-row copper
+  gradient and a blue drop shadow, uploaded over the default font tiles.
 
 ## Requirements
 

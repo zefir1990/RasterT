@@ -51,6 +51,11 @@ and one Sega Genesis (SGDK) build (a rotating cube). Current tree:
   cubes; there is no drawn border.
 - `initializeVideo()` uses `VDP_fillTileData(0, ...)` (a VDP DMA fill) to clear
   all tiles once.
+- Footer text: `VDP_drawText` writes `RasterT by zefir1990 (2026)` at (6,26)
+  and the controls line at (4,27) on BG_A. `buildDemosceneFont()` builds 96
+  tiles at `TILE_FONT_INDEX` from `demosceneGlyphs` (5x7 glyphs, per-row
+  gradient `{1,15,15,9,9,2,6,0}`, blue shadow color 4) into
+  `demosceneFontTiles` and uploads it with `VDP_loadTileData`.
 
 ## Toolchain
 
