@@ -17,12 +17,12 @@ DMA.
 | --- | --- | --- |
 | `SDL3-Triangle/` | Native | SDL3, 640x480, floating-point reference. |
 | `SDL3-Pseudo-Sega-Machine/` | Native | SDL3 at Genesis resolution 320x224 (scaled 3x), Genesis-style software framebuffer. |
-| `SGDK-Cube/` | Sega Genesis | Joypad-controlled rotating 6-face cubes (distinct face colors, back-face culled) placed in a centered 160x112 region; each cube has its own orientation. Frameskip 4. C front-end plus a hand-written 68000 rasterizer. |
+| `SGDK-Cube/` | Sega Genesis | Joypad-controlled rotating 6-face cubes (distinct face colors, back-face culled), rendered fullscreen at 160x112 points with 2 pixels per point; each cube has its own orientation. Frameskip 4. C front-end plus a hand-written 68000 rasterizer. |
 
 ### SGDK-Cube details
 
-- 320x224, one palette entry per face color; cubes are placed within a centered
-  160x112 region at (80,56)..(239,167) (a placement bound; no border is drawn).
+- Fullscreen 320x224 render at a 160x112 logical resolution, with 2 pixels
+  rendered per point; one palette entry per face color.
 - Joypad: the D-pad delta rotates every cube while each keeps its own angles; A
   adds a cube at a random position within the camera's view, with a random
   bounded depth (near..far) and a random orientation; B removes the most
