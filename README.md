@@ -11,6 +11,9 @@ DMA.
 
 ![SGDK-Cube running on Sega Genesis](Screenshot.webp)
 
+The Genesis build runs on real hardware — tested on a Sega Genesis with an
+Overdrive flash cart — not only in emulators.
+
 ## Projects
 
 | Directory | Target | Description |
@@ -48,7 +51,8 @@ DMA.
 - **SGDK-Cube:** the marsdev m68k toolchain
   (`GDK=/Users/zefir1990/marsdev/mars/m68k-elf`), a Java runtime for SGDK's
   resource/size tools, and optionally BlastEm for testing.
-- Tested on macOS (Apple silicon).
+- Tested on macOS (Apple silicon) for building, and the Genesis ROM on real
+  hardware (Sega Genesis with an Overdrive flash cart) as well as emulators.
 
 ## Build and run
 
@@ -73,7 +77,8 @@ PATH="/opt/homebrew/opt/openjdk/bin:$PATH" make -j8
 ```
 
 The ROM is written to `out/rom.bin` (checksum applied); a prebuilt copy is
-included at `SGDK-Cube/rom.bin`. Run it in any Genesis emulator, e.g.:
+included at `SGDK-Cube/rom.bin`. Run it in any Genesis emulator, or on real
+hardware through a flash cart such as an Overdrive, e.g.:
 
 ```sh
 blastem out/rom.bin     # or: blastem rom.bin (prebuilt)
