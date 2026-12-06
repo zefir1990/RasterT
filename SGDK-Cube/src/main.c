@@ -435,6 +435,13 @@ static void initializeVideo(void)
         DMA
     );
 
+    VDP_setTextPlane(BG_A);
+    VDP_setTextPalette(PAL0);
+    VDP_setTextPriority(TRUE);
+
+    VDP_drawText("RasterT by zefir1990 (2026)", 6, 26);
+    VDP_drawText("A: add  B: remove  D-pad: rotate", 4, 27);
+
     VDP_setEnable(TRUE);
 }
 
